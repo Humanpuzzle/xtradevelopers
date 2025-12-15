@@ -7,7 +7,11 @@ use App\Models\Event;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
+use App\Mail\EventRegistrationConfirmed;
+use App\Mail\EventNewRegistrationNotification;
 
 class EventController extends Controller
 {
@@ -21,9 +25,10 @@ class EventController extends Controller
             ->withCount('eventRegistrations')
             ->withExists([
                 'eventRegistrations as is_registered' => function ($query) {
-                    $query->where('user_id', auth()->id());
+                    $query->where('user_id', Auth::id());
                 }
             ])
+            ->whereNull('deleted_at')
             ->orderBy('starts_at', 'asc')
             ->paginate(9)
             ->withQueryString();
@@ -40,7 +45,8 @@ class EventController extends Controller
      */
     public function create()
     {
-        //
+        abort_unless(Auth::check(), 403);
+        return inertia('Events/Create');
     }
 
     /**
@@ -48,39 +54,87 @@ class EventController extends Controller
      */
     public function store(Request $request)
     {
-        //
-    }
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'min:5', 'max:255'],
+            'description' => ['required', 'string', 'max:5000'],
+            'limit' => ['required', 'integer', 'min:1'],
+            'starts_at' => ['required', 'date', 'after:now'],
+            'image' => ['nullable', 'image', 'max:3072'], // 3MB
+        ]);
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(string $id)
-    {
-        //
+        $event = new Event();
+        $event->user_id = Auth::id();
+        $event->name = $validated['name'];
+        $event->description = $validated['description'];
+        $event->limit = $validated['limit'];
+        $event->starts_at = $validated['starts_at'];
+
+        if ($request->hasFile('image')) {
+            $event->image_path = $request->file('image')
+                ->store('events', 'public');
+        }
+
+        $event->save();
+
+        return redirect()
+            ->route('events.index')
+            ->with('success', 'Esemény sikeresen létrehozva');
     }
 
     /**
      * Show the form for editing the specified resource.
      */
-    public function edit(string $id)
+    public function edit(Event $event)
     {
-        //
+        $this->authorize('update', $event);
+
+        return Inertia::render('Events/Edit', [
+            'event' => $event,
+        ]);
     }
 
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, string $id)
+    public function update(Request $request, Event $event)
     {
-        //
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'description' => ['required', 'string'],
+            'limit' => ['required', 'integer', 'min:1'],
+            'starts_at' => ['required', 'date'],
+            'image' => ['nullable', 'image', 'max:3072'],
+        ]);
+
+        // Ha új kép érkezik
+        if ($request->hasFile('image')) {
+            // régi törlése
+            if ($event->image_path) {
+                Storage::disk('public')->delete($event->image_path);
+            }
+
+            $validated['image_path'] = $request
+                ->file('image')
+                ->store('events', 'public');
+        }
+
+        $event->update($validated);
+
+        return redirect()
+            ->route('events.index')
+            ->with('success', 'Esemény sikeresen frissítve');
     }
 
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(string $id)
+    public function destroy(Event $event)
     {
-        //
+        $this->authorize('delete', $event);
+        $event->delete();
+        return redirect()
+            ->route('events.index')
+            ->with('success', 'Esemény sikeresen törölve.');
     }
 
     /**
@@ -112,6 +166,10 @@ class EventController extends Controller
                 ]);
 
             });
+
+            // e-mail kuldes jelentkezőnek, esemény létrehozójának
+            Mail::to($event->user->email)->send(new EventRegistrationConfirmed($event, $user));
+            Mail::to($user->email)->send(new EventNewRegistrationNotification($event, $user));
 
             // újra lekérjük a frissített event adatot a frontendhez
             $event->loadCount('eventRegistrations');

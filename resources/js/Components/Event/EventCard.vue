@@ -1,7 +1,8 @@
 <script setup>
 import { computed, onMounted, ref  } from 'vue'
-import { usePage, router } from '@inertiajs/vue3'
+import { usePage, router, Link } from '@inertiajs/vue3'
 import { useToast } from "vue-toastification";
+import { PencilSquareIcon } from '@heroicons/vue/24/outline'
 
 const { event } = defineProps({
     'event': {
@@ -19,6 +20,7 @@ const limit = event.limit
 
 const isFull = computed(() => registrationsCount.value >= limit)
 const isLoggedIn = computed(() => !!page.props.auth?.user)
+const isOwner = computed(() => page.props.auth?.user?.id === event.user_id)
 
 const register = async () => {
     try {
@@ -40,10 +42,20 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="rounded-lg bg-gray-800 p-5 shadow">
+  <div class="rounded-lg bg-gray-800 p-5 shadow relative">
+
+    <Link
+        v-if="isOwner"
+        :href="route('events.edit', event.id)"
+        class="rounded bg-blue-600 p-2 text-sm hover:bg-blue-500 text-gray-300 cursor-pointer absolute -top-4 -right-3"
+        title="Szerkesztés"
+    >
+        <PencilSquareIcon class="w-5 h-5" />
+    </Link>
+
     <img
       class="mb-3 h-40 w-full rounded object-cover"
-      :src="event.image_path ?? '/images/placeholder.jpg'"
+      :src="event.image_url"
       alt=""
     />
 
@@ -64,7 +76,7 @@ onMounted(() => {
         </button>
 
         <button
-            v-else-if="isFull"
+            v-else-if="isFull && isLoggedIn"
             disabled
             class="w-full rounded bg-red-600/50 py-2 text-sm text-white cursor-not-allowed"
         >
