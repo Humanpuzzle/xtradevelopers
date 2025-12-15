@@ -36,14 +36,14 @@ const userNavigation = ref([
             <Link
               v-if="!authUser && canLogin"
               :href="route('login')"
-              class="rounded-md px-3 py-2 text-black hover:text-black/70"
+              class="rounded-md px-3 py-2 text-white hover:text-gray-300"
             >
               Bejelentkezés
             </Link>
             <Link
               v-if="!authUser && canRegister"
               :href="route('register')"
-              class="rounded-md px-3 py-2 text-black hover:text-black/70"
+              class="rounded-md px-3 py-2 text-white hover:text-gray-300"
             >
               Regisztráció
             </Link>
@@ -51,7 +51,7 @@ const userNavigation = ref([
             <button
               v-if="authUser"
               @click="$inertia.post(route('logout'))"
-              class="rounded-md px-3 py-2 text-black hover:text-black/70"
+              class="rounded-md px-3 py-2 text-white hover:text-gray-300"
             >
               Kijelentkezés
             </button>
