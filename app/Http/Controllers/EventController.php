@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use Inertia\Inertia;
 use App\Models\Event;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Route;
 
 class EventController extends Controller
 {
@@ -88,22 +90,44 @@ class EventController extends Controller
     {
         $user = Auth::user();
 
-        // Ellenőrizzük, hogy már jelentkezett-e
-        if ($event->eventRegistrations()->where('user_id', $user->id)->exists()) {
-            return back()->with('error', 'Már jelentkeztél erre az eseményre.');
+        // all event registration logic inside a transaction
+        try {
+            DB::transaction(function () use ($event, $user) {
+                // Lock the event row for update
+                $event = Event::where('id', $event->id)->lockForUpdate()->first();
+
+                // Ellenőrizzük, hogy már jelentkezett-e
+                if ($event->eventRegistrations()->where('user_id', $user->id)->exists()) {
+                    throw new \Exception('Már jelentkeztél erre az eseményre.');
+                }
+
+                // Ellenőrizzük, hogy van-e még hely
+                if ($event->eventRegistrations()->count() >= $event->limit) {
+                    throw new \Exception('Az esemény betelt.');
+                }
+
+                // Hozzáadás
+                $event->eventRegistrations()->create([
+                    'user_id' => $user->id
+                ]);
+
+            });
+
+            // újra lekérjük a frissített event adatot a frontendhez
+            $event->loadCount('eventRegistrations');
+            $event->is_registered = true;
+
+            return response()->json([
+                'success' => 'Sikeres jelentkezés!',
+                'event' => [
+                    'id' => $event->id,
+                    'event_registrations_count' => $event->event_registrations_count,
+                    'is_registered' => true,
+                ],
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json(['error' => $e->getMessage()], 422);
         }
-
-        // Ellenőrizzük, hogy van-e még hely
-        if ($event->eventRegistrations()->count() >= $event->limit) {
-            return back()->with('error', 'Az esemény betelt.');
-        }
-
-        // Hozzáadás
-        $event->eventRegistrations()->create([
-            'user_id' => $user->id
-        ]);
-
-        return back()->with('success', 'Sikeres jelentkezés!');
     }
-
 }
