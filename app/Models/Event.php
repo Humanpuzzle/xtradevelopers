@@ -23,7 +23,7 @@ class Event extends Model
         'starts_at' => 'datetime',
     ];
 
-    public function EventRegistrations()
+    public function eventRegistrations()
     {
         return $this->hasMany(EventRegistration::class);
     }

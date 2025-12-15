@@ -1,18 +1,21 @@
 <?php
 
-use App\Http\Controllers\ProfileController;
-use Illuminate\Foundation\Application;
-use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
+use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\EventController;
+use App\Http\Controllers\ProfileController;
 
-Route::get('/', function () {
-    return Inertia::render('Welcome', [
-        'canLogin' => Route::has('login'),
-        'canRegister' => Route::has('register'),
-        'laravelVersion' => Application::VERSION,
-        'phpVersion' => PHP_VERSION,
-    ]);
+
+Route::get('/', [EventController::class, 'index'])->name('events.index');
+
+Route::middleware(['auth'])->group(function () {
+    Route::resource('events', EventController::class)
+        ->except(['index', 'show']);
+
+    Route::post('/events/{event}/register', [EventController::class, 'register'])
+        ->name('events.register');
 });
+
 
 Route::get('/dashboard', function () {
     return Inertia::render('Dashboard');
