@@ -58,8 +58,8 @@ Jogosultságok
 ## Telepítési útmutató (local)
 
 Repository klónozása
-- git clone <repo-url>
-- cd <folder>
+- git clone <-repo-url->
+- cd <-folder->
 
 PHP és Frontend függőségek
 - composer install
